@@ -62,3 +62,59 @@ document.querySelectorAll('#navigation a').forEach((link) => link.addEventListen
 document.addEventListener('keydown', (event) => {if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {closeMenu();menu.focus();}});
 document.querySelector('#year').textContent = new Date().getFullYear();
 initReviewDemo();
+
+// Follow the card's own coordinate system so both scan endpoints stay on its edges.
+function initHeroScan() {
+  const scene = document.querySelector('.hero-visual');
+  const card = scene?.querySelector('.source-front');
+  const beam = scene?.querySelector('.hero-scan');
+  if (!card || !beam) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cone = beam.querySelector('.scan-cone');
+  const line = beam.querySelector('.scan-line');
+  const light = beam.querySelector('circle');
+  let geometry, frame, visible = false;
+  function measure() {
+    const width = scene.clientWidth, height = scene.clientHeight;
+    beam.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    geometry = { width, height, x: card.offsetLeft, y: card.offsetTop,
+      w: card.offsetWidth, h: card.offsetHeight,
+      matrix: new DOMMatrix(getComputedStyle(card).transform),
+      probeX: scene.querySelector('.hero-probe').offsetLeft + scene.querySelector('.hero-probe').offsetWidth / 2,
+      probeY: scene.querySelector('.hero-probe').offsetTop + scene.querySelector('.hero-probe').offsetHeight / 2,
+      sensorOffset: scene.querySelector('.hero-probe').offsetHeight * .1075 };
+  }
+  function draw(time) {
+    frame = null;
+    if (!visible || reduced.matches) return;
+    const g = geometry;
+    const phase = (time % 5600) / 5600;
+    const progress = (1 - Math.cos(phase * Math.PI * 2)) / 2;
+    const y = 12 + progress * (g.h - 24);
+    function point(x) {
+      const dx = x - g.w / 2, dy = y - g.h / 2;
+      return `${g.x + g.w / 2 + g.matrix.a * dx + g.matrix.c * dy},${g.y + g.h / 2 + g.matrix.b * dx + g.matrix.d * dy}`;
+    }
+    const left = point(2), right = point(g.w - 2);
+    const probeMotion = new DOMMatrix(getComputedStyle(scene.querySelector('.hero-probe')).transform);
+    const origin = `${g.probeX + probeMotion.c * g.sensorOffset + probeMotion.e},${g.probeY + probeMotion.d * g.sensorOffset + probeMotion.f}`;
+    cone.setAttribute('d', `M${origin} L${left} L${right} Z`);
+    line.setAttribute('d', `M${left} L${right}`);
+    light.setAttribute('cx', origin.split(',')[0]);
+    light.setAttribute('cy', origin.split(',')[1]);
+    frame = requestAnimationFrame(draw);
+  }
+  function start() { if (frame === null && visible && !reduced.matches) frame = requestAnimationFrame(draw); }
+  frame = null;
+  measure();
+  const sizing = new ResizeObserver(measure);
+  sizing.observe(scene);
+  sizing.observe(scene.querySelector('.hero-probe'));
+  new IntersectionObserver(entries => {
+    visible = entries[0].isIntersecting;
+    if (!visible && frame !== null) { cancelAnimationFrame(frame); frame = null; }
+    start();
+  }).observe(scene);
+  reduced.addEventListener('change', start);
+}
+initHeroScan();
