@@ -72,7 +72,6 @@ function initHeroScan() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const cone = beam.querySelector('.scan-cone');
   const line = beam.querySelector('.scan-line');
-  const light = beam.querySelector('circle');
   let geometry, frame, visible = false;
   function measure() {
     const width = scene.clientWidth, height = scene.clientHeight;
@@ -100,8 +99,6 @@ function initHeroScan() {
     const origin = `${g.probeX + probeMotion.c * g.sensorOffset + probeMotion.e},${g.probeY + probeMotion.d * g.sensorOffset + probeMotion.f}`;
     cone.setAttribute('d', `M${origin} L${left} L${right} Z`);
     line.setAttribute('d', `M${left} L${right}`);
-    light.setAttribute('cx', origin.split(',')[0]);
-    light.setAttribute('cy', origin.split(',')[1]);
     frame = requestAnimationFrame(draw);
   }
   function start() { if (frame === null && visible && !reduced.matches) frame = requestAnimationFrame(draw); }
@@ -118,3 +115,64 @@ function initHeroScan() {
   reduced.addEventListener('change', start);
 }
 initHeroScan();
+
+function initPrivacyScan() {
+  const scene = document.querySelector('.privacy-visual');
+  if (!scene) return;
+  const probe = scene.querySelector('.privacy-probe');
+  const beam = scene.querySelector('.privacy-scan');
+  const reveal = beam.querySelector('.privacy-scan-reveal');
+  const shape = beam.querySelector('.privacy-scan-shape');
+  const eyes = [probe.querySelector('#privacy-eye-left'), probe.querySelector('#privacy-eye-right')];
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let geometry, frame = null, visible = false;
+  function measure() {
+    const base = scene.getBoundingClientRect();
+    const fields = [...scene.querySelectorAll('.redacted')].map(el => el.getBoundingClientRect());
+    const top = fields[0].top - base.top - 4;
+    const bottom = fields[1].bottom - base.top + 4;
+    const y = (top + bottom) / 2;
+    probe.style.top = `${y - probe.offsetHeight * .60875}px`;
+    const x = probe.offsetLeft + probe.offsetWidth / 2;
+    const right = Math.max(...fields.map(el => el.right - base.left));
+    beam.setAttribute('viewBox', `0 0 ${scene.clientWidth} ${scene.clientHeight}`);
+    shape.setAttribute('d', `M${x},${y-2} L${right},${top} L${right},${bottom} L${x},${y+2}Z`);
+    reveal.setAttribute('x', x);
+    reveal.setAttribute('y', top);
+    reveal.setAttribute('height', bottom - top);
+    const contactDistance = Math.min(...fields.map(el => el.left - base.left)) - x;
+    const contactRatio = Math.max(0, Math.min(1, contactDistance / (right - x)));
+    geometry = { length: right - x,
+      contactPhase: .18 + .3 * (1 - Math.cbrt(1 - contactRatio)) };
+  }
+  function draw(time) {
+    frame = null;
+    if (!visible || reduced.matches) return;
+    const phase = (time % 6000) / 6000;
+    // Close only when the advancing beam reaches the first redacted field.
+    const close = Math.max(0, Math.min(1, (phase - geometry.contactPhase) / .02, (.88 - phase) / .06));
+    const scale = 1 - close * .92;
+    eyes.forEach((eye, index) => {
+      const cx = index === 0 ? 145 : 221;
+      eye.setAttribute('transform', `translate(${cx} 129) scale(1 ${scale}) translate(${-cx} -129)`);
+    });
+    const extend = Math.max(0, Math.min(1, (phase - .18) / .3));
+    const opacity = Math.max(0, Math.min(1, (.82 - phase) / .08));
+    reveal.setAttribute('width', geometry.length * (1 - Math.pow(1 - extend, 3)));
+    shape.style.opacity = String(opacity);
+    frame = requestAnimationFrame(draw);
+  }
+  function start() { if (frame === null && visible && !reduced.matches) frame = requestAnimationFrame(draw); }
+  measure();
+  new ResizeObserver(measure).observe(scene);
+  new IntersectionObserver(entries => {
+    visible = entries[0].isIntersecting;
+    if (!visible && frame !== null) { cancelAnimationFrame(frame); frame = null; }
+    start();
+  }).observe(scene);
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) eyes.forEach(eye => eye.removeAttribute('transform'));
+    start();
+  });
+}
+initPrivacyScan();
