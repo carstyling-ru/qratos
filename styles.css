@@ -280,3 +280,7 @@
 .privacy-probe{width:220px;height:244.44px;left:-55px}
 @media(max-width:1150px) and (min-width:701px){.privacy-probe{width:170px;height:188.88px;left:-42.5px}}
 @media(max-width:700px){.privacy-probe{width:170px;height:188.88px;left:-42.5px}}
+@media(max-width:700px){.hero-visual .hero-probe{top:1%}}
+.hero-scan{z-index:6}
+.hero-visual .source-front>p{font-size:12px;line-height:1.7;margin-top:12px;max-width:310px}.hero-visual .finding-float>p{font-size:13px;margin-top:12px}.hero-visual .finding-float .source-head{margin-bottom:20px}
+@media(max-width:700px){.hero-visual .source-front>p{font-size:10px;margin-top:9px}.hero-visual .finding-float>p{font-size:11px}}

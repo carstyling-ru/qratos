@@ -66,7 +66,7 @@ initReviewDemo();
 // Follow the card's own coordinate system so both scan endpoints stay on its edges.
 function initHeroScan() {
   const scene = document.querySelector('.hero-visual');
-  const card = scene?.querySelector('.source-front');
+  const card = scene?.querySelector('.finding-float');
   const beam = scene?.querySelector('.hero-scan');
   if (!card || !beam) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
